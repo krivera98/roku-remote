@@ -5,6 +5,8 @@ import WidgetKit
 struct RokuRemoteWidgets: WidgetBundle {
     var body: some Widget {
         RemoteWidget()
+        AppsWidget()
         RokuButtonControl()
+        RokuAppControl()
     }
 }

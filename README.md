@@ -6,10 +6,18 @@ press the TV's buttons **without opening the app**.
 - **Home Screen widget** (small, medium, large). Each button is an
   interactive widget button (iOS 17+) that runs an App Intent in the
   background, so the app never opens.
+- **Four app buttons**, like the app shortcut buttons on a Roku remote.
+  Each one opens an app on the TV (Netflix, YouTube, an HDMI input, anything
+  installed). Set them in the app under **App Buttons > Edit**. They appear in
+  the app, on the large and medium Remote widget, and on the **Roku Apps**
+  widget. To give one widget different apps, choose **Edit Widget** and set
+  **App Button 1–4**. Until you choose, they're Netflix, YouTube, Prime Video
+  and Disney+.
 - **Control Center button** (iOS 18). Add "Roku Button" to Control Center,
   the Lock Screen or the Action button, and pick which key it presses:
   Play/Pause, Mute, Power, and so on. Add it more than once for more keys.
-- **Shortcuts / Siri**: the "Press Roku Button" action works in Shortcuts.
+  There's also a **Roku App** control that opens an app of your choice.
+- **Shortcuts / Siri**: "Press Roku Button" and "Open Roku App" actions.
 - **The app**: finds TVs on your Wi-Fi, gives you a full remote, lets you type
   into TV search boxes, and has a channel grid that opens apps on the TV.
 
@@ -70,9 +78,11 @@ Run `xcodegen generate` again whenever you add or rename files. The
 | Key list | `Shared/RokuKey.swift` | Remote buttons and their ECP names |
 | HTTP client | `Shared/RokuClient.swift` | keypress, launch, device-info, apps, icons |
 | Saved TVs | `Shared/RokuDevice.swift` | Stored in the App Group so the widget can read them |
-| Intents | `Shared/Intents.swift` | `PressRokuKeyIntent` (`openAppWhenRun = false`), the TV entity, widget and control settings |
-| Widget | `Widget/RemoteWidget.swift` | Layouts; each key is `Button(intent: PressRokuKeyIntent(...))` |
-| Control | `Widget/RokuButtonControl.swift` | Control Center / Lock Screen button |
+| TV apps | `Shared/Channels.swift` | The TV's app list, the four app buttons, and cached app icons |
+| Intents | `Shared/Intents.swift` | `PressRokuKeyIntent` and `LaunchRokuChannelIntent` (`openAppWhenRun = false`), TV and app entities, widget and control settings |
+| Widgets | `Widget/RemoteWidget.swift`, `Widget/AppsWidget.swift` | Layouts; each key is `Button(intent: ...)` |
+| Controls | `Widget/RokuButtonControl.swift` | Control Center / Lock Screen buttons |
+| Icon | `tools/make_icon.py` | Draws `AppIcon.png`; edit the colors and run it again |
 | App | `App/*` | Remote, TV discovery (scans your /24 subnet over HTTP), typing, channels |
 
 `Shared/` is compiled into both the app and the widget extension, so the widget
@@ -89,6 +99,9 @@ runs the HTTP request itself when you tap a button.
   App Group in this case, so they won't work.
 
 ## Troubleshooting
+
+- **App buttons show names instead of logos**: open the app while connected
+  to the TV once. It saves the TV's app icons where the widget can read them.
 
 - **Widget buttons do nothing**: open the app once and press a button there.
   If that also fails, check Settings > Privacy & Security > Local Network >

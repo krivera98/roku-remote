@@ -3,6 +3,7 @@ import SwiftUI
 struct RemoteView: View {
     @Environment(AppModel.self) private var model
     @State private var text = ""
+    @State private var editingApps = false
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -45,6 +46,20 @@ struct RemoteView: View {
                     RemoteButton(key: .volumeDown)
                     RemoteButton(key: .mute)
                     RemoteButton(key: .volumeUp)
+                }
+
+                // The four app buttons (also shown on the widgets)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("App Buttons").font(.headline)
+                        Spacer()
+                        Button("Edit") { editingApps = true }
+                    }
+                    HStack(spacing: 10) {
+                        ForEach(Array(model.favorites.enumerated()), id: \.offset) { _, channel in
+                            ChannelTile(channel: channel, host: model.active?.host ?? "")
+                        }
+                    }
                 }
 
                 // Typing into search boxes on the TV
@@ -94,6 +109,9 @@ struct RemoteView: View {
         }
         .refreshable {
             await model.loadChannels()
+        }
+        .sheet(isPresented: $editingApps) {
+            AppButtonsEditor()
         }
     }
 }
@@ -156,5 +174,52 @@ struct ChannelTile: View {
         }
         .buttonStyle(PressScaleStyle())
         .accessibilityLabel(channel.name)
+    }
+}
+
+struct AppButtonsEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                ForEach(0..<4, id: \.self) { index in
+                    Picker("Button \(index + 1)", selection: binding(for: index)) {
+                        ForEach(model.channelChoices) { channel in
+                            Text(channel.name).tag(channel.id)
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
+                }
+
+                Section {
+                    EmptyView()
+                } footer: {
+                    Text("These four buttons appear in the app and on the Roku Remote and Roku Apps widgets. To give one widget different apps, press and hold it and choose Edit Widget.")
+                }
+            }
+            .navigationTitle("App Buttons")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .task {
+                if model.channels.isEmpty { await model.loadChannels() }
+            }
+        }
+    }
+
+    private func binding(for index: Int) -> Binding<String> {
+        Binding(
+            get: { model.favorites[index].id },
+            set: { id in
+                if let channel = model.channelChoices.first(where: { $0.id == id }) {
+                    model.setFavorite(channel, at: index)
+                }
+            }
+        )
     }
 }

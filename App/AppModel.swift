@@ -8,6 +8,7 @@ final class AppModel {
     var devices: [RokuDevice] = DeviceStore.devices()
     var activeID: String? = DeviceStore.activeDevice?.id
     var channels: [RokuChannel] = []
+    var favorites: [RokuChannel] = ChannelStore.favorites
     var lastError: String?
 
     var active: RokuDevice? {
@@ -56,6 +57,28 @@ final class AppModel {
         refreshWidgets()
     }
 
+    // MARK: App buttons
+
+    /// Apps to choose from for the app buttons.
+    var channelChoices: [RokuChannel] {
+        var seen = Set<String>()
+        let base = channels.isEmpty ? ChannelStore.choices() : channels
+        return (base + favorites).filter { seen.insert($0.id).inserted }
+    }
+
+    func setFavorite(_ channel: RokuChannel, at index: Int) {
+        guard favorites.indices.contains(index) else { return }
+        favorites[index] = channel
+        ChannelStore.favorites = favorites
+        refreshWidgets()
+        if let host = active?.host {
+            Task {
+                _ = await ChannelStore.icon(id: channel.id, host: host)
+                refreshWidgets()
+            }
+        }
+    }
+
     private func refreshWidgets() {
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()
@@ -87,6 +110,12 @@ final class AppModel {
         guard let client else { return }
         do {
             channels = try await client.channels()
+            ChannelStore.merge(channels)
+            // Save the icons where the widget can read them.
+            for channel in channels where ChannelStore.cachedIcon(id: channel.id) == nil {
+                _ = await ChannelStore.icon(id: channel.id, host: client.host)
+            }
+            refreshWidgets()
         } catch {
             lastError = error.localizedDescription
         }

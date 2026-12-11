@@ -25,11 +25,6 @@ struct RokuDeviceInfo: Sendable {
     var serial: String?
 }
 
-struct RokuChannel: Identifiable, Hashable, Sendable {
-    var id: String
-    var name: String
-}
-
 /// Talks to a Roku over its External Control Protocol (HTTP on port 8060).
 struct RokuClient: Sendable {
     let host: String
@@ -102,6 +97,10 @@ struct RokuClient: Sendable {
                 guard let id = element.attributes["id"] else { return nil }
                 return RokuChannel(id: id, name: element.text)
             }
+    }
+
+    func icon(channelID: String, timeout: TimeInterval = 3) async throws -> Data {
+        try await get("query/icon/\(channelID)", timeout: timeout)
     }
 
     func iconURL(channelID: String) -> URL? {

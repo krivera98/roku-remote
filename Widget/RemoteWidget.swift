@@ -1,6 +1,13 @@
 import AppIntents
 import SwiftUI
+import UIKit
 import WidgetKit
+
+struct AppSlot: Identifiable {
+    let id: Int
+    let channel: RokuChannel
+    let icon: Data?
+}
 
 struct RemoteEntry: TimelineEntry {
     let date: Date
@@ -8,29 +15,48 @@ struct RemoteEntry: TimelineEntry {
     let host: String?
     /// Name shown on the widget; nil when no TV is set up yet.
     let title: String?
+    /// The four app buttons.
+    let apps: [AppSlot]
 }
 
 struct RemoteProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> RemoteEntry {
-        RemoteEntry(date: .now, tv: nil, host: nil, title: "Living Room TV")
+        RemoteEntry(
+            date: .now, tv: nil, host: nil, title: "Living Room TV",
+            apps: ChannelStore.popular.enumerated().map { AppSlot(id: $0.offset, channel: $0.element, icon: nil) }
+        )
     }
 
     func snapshot(for configuration: RemoteWidgetConfiguration, in context: Context) async -> RemoteEntry {
-        context.isPreview && DeviceStore.devices().isEmpty
-            ? placeholder(in: context)
-            : entry(for: configuration)
+        if context.isPreview && DeviceStore.devices().isEmpty {
+            return placeholder(in: context)
+        }
+        return await entry(for: configuration)
     }
 
     func timeline(for configuration: RemoteWidgetConfiguration, in context: Context) async -> Timeline<RemoteEntry> {
         // A remote never changes on its own, so there is nothing to refresh.
-        Timeline(entries: [entry(for: configuration)], policy: .never)
+        let current = await entry(for: configuration)
+        return Timeline(entries: [current], policy: .never)
     }
 
-    private func entry(for configuration: RemoteWidgetConfiguration) -> RemoteEntry {
+    private func entry(for configuration: RemoteWidgetConfiguration) async -> RemoteEntry {
         let host = configuration.host?.trimmingCharacters(in: .whitespacesAndNewlines)
         let override = (host?.isEmpty ?? true) ? nil : host
         let title = configuration.tv?.name ?? override ?? DeviceStore.activeDevice?.name
-        return RemoteEntry(date: .now, tv: configuration.tv, host: override, title: title)
+
+        // Each app button: the one chosen in Edit Widget, else the one set in the app.
+        let favorites = ChannelStore.favorites
+        let picks = [configuration.app1, configuration.app2, configuration.app3, configuration.app4]
+        let iconHost = try? RokuTarget.host(tv: configuration.tv, override: override)
+        var apps: [AppSlot] = []
+        for index in 0..<4 {
+            let channel = picks[index]?.channel ?? favorites[index]
+            let icon = await ChannelStore.icon(id: channel.id, host: iconHost)
+            apps.append(AppSlot(id: index, channel: channel, icon: icon))
+        }
+
+        return RemoteEntry(date: .now, tv: configuration.tv, host: override, title: title, apps: apps)
     }
 }
 
@@ -63,43 +89,99 @@ struct RemoteWidgetView: View {
                     HStack(spacing: 8) {
                         DPad(entry: entry, corners: (.back, .home, .instantReplay, .options))
                             .aspectRatio(1, contentMode: .fit)
-                        KeyGrid(entry: entry, rows: [
-                            [.power, .mute, .playPause],
-                            [.rewind, .instantReplay, .fastForward],
-                            [.volumeDown, .options, .volumeUp],
-                        ])
+                        VStack(spacing: 6) {
+                            KeyGrid(entry: entry, rows: [
+                                [.power, .playPause, .mute],
+                                [.rewind, .volumeDown, .volumeUp, .fastForward],
+                            ])
+                            AppRow(entry: entry)
+                                .frame(maxHeight: .infinity)
+                        }
                     }
                 default:
                     VStack(spacing: 8) {
-                        HStack {
+                        HStack(spacing: 6) {
                             Label(title, systemImage: "tv")
                                 .font(.headline)
                                 .lineLimit(1)
                                 .foregroundStyle(.white)
-                            Spacer()
-                            KeyButton(key: .power, entry: entry, tint: .red.opacity(0.55))
-                                .frame(width: 44, height: 34)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            KeyButton(key: .back, entry: entry).frame(width: 44)
+                            KeyButton(key: .home, entry: entry).frame(width: 44)
+                            KeyButton(key: .power, entry: entry, tint: .red.opacity(0.55)).frame(width: 44)
                         }
-                        KeyGrid(entry: entry, rows: [[.back, .home]])
-                            .frame(height: 38)
+                        .frame(height: 34)
                         DPad(entry: entry, corners: (.instantReplay, .options, nil, nil))
                         KeyGrid(entry: entry, rows: [
                             [.rewind, .playPause, .fastForward],
                             [.volumeDown, .mute, .volumeUp],
                         ])
                         .frame(height: 82)
+                        AppRow(entry: entry)
+                            .frame(height: 50)
                     }
                 }
             } else {
                 NotConfiguredView()
             }
         }
-        .containerBackground(for: .widget) {
-            LinearGradient(
-                colors: [Color(red: 0.30, green: 0.14, blue: 0.56), Color(red: 0.12, green: 0.05, blue: 0.30)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+        .containerBackground(for: .widget) { WidgetBackground() }
+    }
+}
+
+struct WidgetBackground: View {
+    var body: some View {
+        LinearGradient(
+            colors: [Color(red: 0.30, green: 0.14, blue: 0.56), Color(red: 0.12, green: 0.05, blue: 0.30)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+}
+
+/// Opens an app on the TV. Shows the app's icon once it has been cached.
+struct AppButton: View {
+    let slot: AppSlot
+    let entry: RemoteEntry
+
+    var body: some View {
+        Button(intent: LaunchRokuChannelIntent(channel: slot.channel, tv: entry.tv, host: entry.host)) {
+            ZStack {
+                Color.white.opacity(0.14)
+                if let data = slot.icon, let image = UIImage(data: data) {
+                    Color.clear.overlay {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                } else {
+                    Text(slot.channel.name)
+                        .font(.caption2.weight(.bold))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
+                        .padding(4)
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open \(slot.channel.name)")
+    }
+}
+
+/// The four app buttons side by side.
+struct AppRow: View {
+    let entry: RemoteEntry
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(entry.apps) { slot in
+                AppButton(slot: slot, entry: entry)
+            }
         }
     }
 }

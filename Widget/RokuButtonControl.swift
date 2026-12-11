@@ -18,3 +18,20 @@ struct RokuButtonControl: ControlWidget {
         .promptsForUserConfiguration()
     }
 }
+
+/// A Control Center / Lock Screen / Action button control that opens an app on the TV.
+struct RokuAppControl: ControlWidget {
+    static let kind = "RokuAppControl"
+
+    var body: some ControlWidgetConfiguration {
+        AppIntentControlConfiguration(kind: Self.kind, intent: RokuAppControlConfiguration.self) { configuration in
+            let channel = configuration.channel?.channel ?? ChannelStore.favorites[0]
+            ControlWidgetButton(action: LaunchRokuChannelIntent(channel: channel, tv: configuration.tv)) {
+                Label(channel.name, systemImage: "play.tv")
+            }
+        }
+        .displayName("Roku App")
+        .description("Open an app on your Roku TV.")
+        .promptsForUserConfiguration()
+    }
+}
