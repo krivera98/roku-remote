@@ -207,28 +207,45 @@ struct RokuChannelEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Roku App"
     static var defaultQuery = RokuChannelQuery()
 
-    var id: String
-    var name: String
+    /// "<app id>|<app name>". The name travels with the saved choice, so a widget can
+    /// always show it without looking it up.
+    let id: String
+    let channelID: String
+    let name: String
 
     var displayRepresentation: DisplayRepresentation {
-        if let data = ChannelStore.cachedIcon(id: id) {
+        if let data = ChannelStore.cachedIcon(id: channelID) {
             return DisplayRepresentation(title: "\(name)", image: .init(data: data))
         }
         return DisplayRepresentation(title: "\(name)")
     }
 
-    var channel: RokuChannel { RokuChannel(id: id, name: name) }
+    var channel: RokuChannel { RokuChannel(id: channelID, name: name) }
 
     init(_ channel: RokuChannel) {
-        id = channel.id
+        channelID = channel.id
         name = channel.name
+        id = "\(channel.id)|\(channel.name)"
+    }
+
+    /// Splits a saved identifier. Older ones hold only the app id.
+    static func parse(_ identifier: String) -> (channelID: String, name: String?) {
+        guard let bar = identifier.firstIndex(of: "|") else { return (identifier, nil) }
+        let name = String(identifier[identifier.index(after: bar)...])
+        return (String(identifier[..<bar]), name.isEmpty ? nil : name)
     }
 }
 
 struct RokuChannelQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [RokuChannelEntity] {
-        identifiers.map { id in
-            RokuChannelEntity(ChannelStore.channel(id: id) ?? RokuChannel(id: id, name: "App \(id)"))
+        let parsed = identifiers.map(RokuChannelEntity.parse)
+        // An app we can't name yet: re-read the TV's app list once.
+        if parsed.contains(where: { $0.name == nil && ChannelStore.channel(id: $0.channelID) == nil }) {
+            await ChannelStore.refreshFromActiveTV()
+        }
+        return parsed.map { item in
+            let name = ChannelStore.channel(id: item.channelID)?.name ?? item.name ?? "App \(item.channelID)"
+            return RokuChannelEntity(RokuChannel(id: item.channelID, name: name))
         }
     }
 
@@ -273,7 +290,7 @@ struct LaunchRokuChannelIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         let address = try RokuTarget.host(tv: tv, override: host)
-        try await RokuClient(host: address).launch(channelID: channel.id)
+        try await RokuClient(host: address).launch(channelID: channel.channelID)
         return .result()
     }
 }

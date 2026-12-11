@@ -181,17 +181,19 @@ struct RemoteWidgetView: View {
 
 /// One round remote button. Tapping it runs WidgetPressKeyIntent in the background.
 struct KeyButton: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let key: RokuKey
     let entry: RemoteEntry
     var light = false
 
     var body: some View {
+        let glass = renderingMode != .fullColor
         Button(intent: WidgetPressKeyIntent(key: key, deviceID: entry.deviceID, host: entry.host)) {
             Image(systemName: key.symbol)
-                .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(light ? Color.black.opacity(0.8) : Theme.icon)
+                .font(.system(size: 13, weight: glass ? .medium : .regular))
+                .foregroundStyle(glass ? Color.white : (light ? Color.black.opacity(0.8) : Theme.icon))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(KnobFace(light: light))
+                .background(KnobFace(light: light, glass: glass))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -201,19 +203,21 @@ struct KeyButton: View {
 
 /// Round arrow pad: dots for the arrows, a dark OK button in the middle.
 struct DPad: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let entry: RemoteEntry
 
     var body: some View {
+        let glass = renderingMode != .fullColor
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             ZStack {
-                DPadFace()
+                DPadFace(glass: glass)
                 VStack(spacing: 0) {
                     arrow(.up).frame(width: side * 0.42, height: side * 0.32)
                     HStack(spacing: 0) {
                         arrow(.left).frame(width: side * 0.32)
                         Button(intent: WidgetPressKeyIntent(key: .select, deviceID: entry.deviceID, host: entry.host)) {
-                            OKFace(fontSize: side * 0.11)
+                            OKFace(fontSize: side * 0.11, glass: glass)
                         }
                         .buttonStyle(.plain)
                         .frame(width: side * 0.36, height: side * 0.36)
@@ -240,6 +244,7 @@ struct DPad: View {
 
 /// Opens an app on the TV.
 struct AppButton: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let slot: AppSlot
     let entry: RemoteEntry
     var showName = false
@@ -247,11 +252,11 @@ struct AppButton: View {
     var body: some View {
         Button(intent: WidgetLaunchAppIntent(channel: slot.channel, deviceID: entry.deviceID, host: entry.host)) {
             VStack(spacing: 4) {
-                ChannelIconView(channel: slot.channel, icon: slot.icon)
+                ChannelIconView(channel: slot.channel, icon: slot.icon, glass: renderingMode != .fullColor)
                 if showName {
                     Text(slot.channel.name)
                         .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(Theme.label)
+                        .foregroundStyle(renderingMode == .fullColor ? Theme.label : Color.white.opacity(0.7))
                         .lineLimit(1)
                 }
             }

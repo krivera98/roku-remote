@@ -1,5 +1,11 @@
 import SwiftUI
 import UIKit
+import WidgetKit
+
+// Each face has a `glass` variant for widgets on a clear or tinted (Liquid Glass) Home
+// Screen. There iOS draws widgets in one color and keeps only each part's transparency,
+// so solid fills would turn into solid white shapes. Glass faces use see-through fills
+// and thin outlines instead.
 
 /// Dark, minimal look: near-black background, charcoal panels, softly lit round buttons.
 enum Theme {
@@ -22,8 +28,19 @@ enum Theme {
 /// Face of a round button. `light` is the white style used for Power.
 struct KnobFace: View {
     var light = false
+    var glass = false
 
     var body: some View {
+        if glass {
+            Circle()
+                .fill(Color.white.opacity(light ? 0.30 : 0.10))
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
+        } else {
+            solid
+        }
+    }
+
+    private var solid: some View {
         Circle()
             .fill(LinearGradient(
                 colors: light ? [.white, Color(white: 0.80)] : [Theme.knobTop, Theme.knobBottom],
@@ -36,7 +53,19 @@ struct KnobFace: View {
 
 /// The big round arrow-pad disc.
 struct DPadFace: View {
+    var glass = false
+
     var body: some View {
+        if glass {
+            Circle()
+                .fill(Color.white.opacity(0.08))
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
+        } else {
+            solid
+        }
+    }
+
+    private var solid: some View {
         Circle()
             .fill(LinearGradient(
                 colors: [Color(white: 0.33), Color(white: 0.17)],
@@ -50,8 +79,25 @@ struct DPadFace: View {
 /// The dark OK button sunk into the middle of the arrow pad.
 struct OKFace: View {
     var fontSize: CGFloat
+    var glass = false
 
     var body: some View {
+        if glass {
+            ZStack {
+                Circle()
+                    .fill(Color.white.opacity(0.12))
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+                    .padding(fontSize * 0.28)
+                Text("OK")
+                    .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+        } else {
+            solid
+        }
+    }
+
+    private var solid: some View {
         ZStack {
             Circle().fill(Color.black.opacity(0.55))
             Circle()
@@ -108,13 +154,18 @@ struct KnurlRing: View {
 struct ChannelIconView: View {
     let channel: RokuChannel
     let icon: Data?
+    var glass = false
 
     var body: some View {
         ZStack {
-            Theme.knobBottom
+            glass ? Color.white.opacity(0.10) : Theme.knobBottom
             if let icon, let image = UIImage(data: icon) {
                 Color.clear.overlay {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    Image(uiImage: image)
+                        .resizable()
+                        // Keep real logo colors on a tinted or clear Home Screen.
+                        .widgetAccentedRenderingMode(.fullColor)
+                        .scaledToFill()
                 }
             } else {
                 Text(channel.name)
@@ -127,6 +178,9 @@ struct ChannelIconView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(glass ? Color.white.opacity(0.28) : Theme.hairline, lineWidth: 1)
+        )
     }
 }
