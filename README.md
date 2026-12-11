@@ -27,8 +27,7 @@ service or account, and no third-party code.
 
 ## Install by sideloading (Impactor), no Mac needed
 
-GitHub Actions builds an unsigned `RokuRemote.ipa` on a Mac runner every time
-`roku-remote/` changes. You sign and install it with your own Apple ID using
+GitHub Actions builds an unsigned `RokuRemote.ipa` on a Mac runner on every push. You sign and install it with your own Apple ID using
 [Impactor](https://github.com/claration/impactor). A free Apple ID works.
 
 1. **Get the IPA.** In this repository on GitHub, open **Releases** and pick
@@ -64,6 +63,7 @@ You need Xcode 16 or newer, an iPhone on iOS 18 or newer, and
    Accounts). Change `BUNDLE_ID_PREFIX` if Xcode says the ID is taken.
 2. Generate the project and open it:
    ```sh
+   git clone https://github.com/krivera98/roku-remote
    cd roku-remote
    xcodegen generate
    open RokuRemote.xcodeproj

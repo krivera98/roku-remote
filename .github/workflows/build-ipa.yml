@@ -1,0 +1,102 @@
+# Builds an unsigned RokuRemote.ipa for sideloading (Impactor, AltStore, SideStore).
+# Download it from the "roku-remote-latest" release or this run's artifacts.
+name: Roku Remote IPA
+
+on:
+  push:
+    paths:
+      - "**"
+      - "!README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: roku-remote-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build \
+            -project RokuRemote.xcodeproj \
+            -scheme RokuRemote \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build.log
+        continue-on-error: true
+        id: build
+
+      - name: Report compiler errors
+        if: steps.build.outcome == 'failure'
+        run: |
+          # Turn "path:line:col: error: message" lines into GitHub annotations.
+          grep -E '^/.+:[0-9]+:[0-9]+: error: ' build.log | sort -u | head -40 | while IFS= read -r line; do
+            file=$(echo "$line" | cut -d: -f1 | sed "s|$GITHUB_WORKSPACE/||")
+            row=$(echo "$line" | cut -d: -f2)
+            msg=$(echo "$line" | cut -d: -f5- | sed 's/^ //')
+            echo "::error file=$file,line=$row::$msg"
+          done
+          grep -E 'error:' build.log | grep -vE '^/.+:[0-9]+:[0-9]+: error: ' | sort -u | head -10 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          tail -40 build.log
+          exit 1
+
+      - name: Add entitlements and package IPA
+        run: |
+          set -e
+          APP=build/Build/Products/Release-iphoneos/RokuRemote.app
+          GROUP=$(xcodebuild -project RokuRemote.xcodeproj -target RokuRemote -showBuildSettings 2>/dev/null \
+            | awk -F' = ' '/^ *APP_GROUP_ID = /{print $2; exit}')
+          echo "App Group: $GROUP"
+          # Ad-hoc sign with the App Group entitlement so the sideloading tool
+          # knows to register an App Group for both the app and the widget.
+          cat > ent.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.security.application-groups</key>
+            <array><string>$GROUP</string></array>
+          </dict></plist>
+          PLIST
+          codesign -f -s - --entitlements ent.plist "$APP/PlugIns/RokuRemoteWidget.appex"
+          codesign -f -s - --entitlements ent.plist "$APP"
+          codesign -d --entitlements - "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry RokuRemote.ipa Payload
+          ls -la RokuRemote.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RokuRemote-ipa
+          path: RokuRemote.ipa
+
+      - name: Publish "roku-remote-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete roku-remote-latest --cleanup-tag -y 2>/dev/null || true
+          gh release create roku-remote-latest RokuRemote.ipa \
+            --target "$GITHUB_SHA" \
+            --title "Roku Remote (latest build)" \
+            --notes "Unsigned build of ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Drag RokuRemote.ipa into Impactor to sideload." \
+            --prerelease
