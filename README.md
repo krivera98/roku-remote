@@ -25,35 +25,50 @@ It uses Roku's External Control Protocol: plain HTTP to port 8060 on the TV
 (for example `POST http://192.168.1.50:8060/keypress/Home`). There's no cloud
 service or account, and no third-party code.
 
-## What you need
+## Install by sideloading (Impactor), no Mac needed
 
-- A Mac with Xcode 16 or newer
-- An iPhone on iOS 18 or newer, on the same Wi-Fi as the TV
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
-- An Apple ID signed in to Xcode. A paid Apple Developer account works best
-  (see "Free Apple ID" below).
+GitHub Actions builds an unsigned `RokuRemote.ipa` on a Mac runner every time
+`roku-remote/` changes. You sign and install it with your own Apple ID using
+[Impactor](https://github.com/claration/impactor). A free Apple ID works.
 
-## Build and install
+1. **Get the IPA.** In this repository on GitHub, open **Releases** and pick
+   **Roku Remote (latest build)**, then download `RokuRemote.ipa`. Or open
+   **Actions** > **Roku Remote IPA** > the latest run > **Artifacts** (that
+   download is a zip with the `.ipa` inside). To build again by hand, use
+   **Run workflow** on that page.
+2. **Sideload it.** Connect your iPhone, open Impactor, sign in with your Apple
+   ID, and drag `RokuRemote.ipa` in. Keep the widget extension included, and
+   leave Impactor's App Group handling on. Impactor registers the app, the
+   widget and the shared App Group (it adds your team ID to the group name).
+   The app finds the renamed group on its own.
+3. **On the iPhone**, turn on **Settings > Privacy & Security > Developer
+   Mode** if asked and restart. Then trust your Apple ID under **Settings >
+   General > VPN & Device Management**.
+4. Open **Roku Remote**. When iOS asks to find devices on your local network,
+   tap **Allow**. The widget needs this permission too. Add your TV.
+5. Add the widgets: long-press the Home Screen > **Edit** > **Add Widget** >
+   **Roku Remote** or **Roku Apps**.
 
-1. Open `project.yml` and fill in the three `EDIT ME` settings:
-   - `DEVELOPMENT_TEAM`: your Team ID (Xcode > Settings > Accounts, select the team)
-   - `BUNDLE_ID_PREFIX`: something unique, such as `com.yourname`
-   - `APP_GROUP_ID`: leave it as it is, unless you want a different name
+**Free Apple ID limits:** the app stops opening after **7 days**, so sideload it
+again with Impactor each week. Your saved TVs and settings stay. A free account
+can have 3 sideloaded apps at once, and this one counts as one. It also uses 2 of
+your 10 App IDs per week (the app and the widget). If Impactor says the bundle ID
+is taken, give it a different one in Impactor's install options.
+
+## Build in Xcode instead (Mac)
+
+You need Xcode 16 or newer, an iPhone on iOS 18 or newer, and
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+
+1. In `project.yml`, set `DEVELOPMENT_TEAM` to your Team ID (Xcode > Settings >
+   Accounts). Change `BUNDLE_ID_PREFIX` if Xcode says the ID is taken.
 2. Generate the project and open it:
    ```sh
    cd roku-remote
    xcodegen generate
    open RokuRemote.xcodeproj
    ```
-3. Plug in your iPhone, choose it as the run destination, select the
-   **RokuRemote** scheme and press Run. With automatic signing, Xcode registers
-   the App Group for you.
-4. On the iPhone, open the app. When iOS asks to find devices on your local
-   network, tap **Allow**. The widget needs this permission too. Then
-   let it scan, or type the TV's IP address, and tap **Add**.
-5. Long-press the Home Screen > **Edit** > **Add Widget** > **Roku Remote**.
-   Press and hold the widget > **Edit Widget** to choose a TV if you have more
-   than one.
+3. Choose your iPhone and press Run. Then continue from step 4 above.
 
 Run `xcodegen generate` again whenever you add or rename files. The
 `.xcodeproj` and Info.plists are generated, so they aren't in git.
@@ -88,21 +103,16 @@ Run `xcodegen generate` again whenever you add or rename files. The
 `Shared/` is compiled into both the app and the widget extension, so the widget
 runs the HTTP request itself when you tap a button.
 
-## Free Apple ID (no paid developer account)
-
-- Apps installed with a free account stop working after **7 days**. Run them
-  from Xcode again to renew.
-- If Xcode won't sign the App Group with a free account, remove the two
-  `entitlements:` blocks from `project.yml` and regenerate. The widget then
-  can't see the TVs saved in the app. Instead, open **Edit Widget** and type the
-  TV's IP address in the **IP Address** field. Control Center buttons need the
-  App Group in this case, so they won't work.
-
 ## Troubleshooting
 
 - **App buttons show names instead of logos**: open the app while connected
   to the TV once. It saves the TV's app icons where the widget can read them.
 
+- **App crashes on launch after sideloading**: sideload again with the widget
+  extension included and App Groups enabled in Impactor.
+- **The widget says "Open Roku Remote to add your TV" even after adding one**:
+  the app and the widget didn't get the same App Group. Sideload again. As a
+  fallback, choose **Edit Widget** and type the TV's IP address.
 - **Widget buttons do nothing**: open the app once and press a button there.
   If that also fails, check Settings > Privacy & Security > Local Network >
   Roku Remote is on, and check the TV settings above.

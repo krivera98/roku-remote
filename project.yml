@@ -1,5 +1,6 @@
 # Generate the Xcode project with:  xcodegen generate
-# Edit the three settings marked EDIT ME, then generate.
+# To build in Xcode, edit the settings marked EDIT ME, then generate.
+# To sideload (Impactor, AltStore, SideStore), use the .ipa from GitHub Actions instead.
 name: RokuRemote
 options:
   deploymentTarget:
@@ -10,8 +11,9 @@ settings:
   base:
     # EDIT ME: your Apple developer Team ID (Xcode > Settings > Accounts), e.g. AB12CD34EF
     DEVELOPMENT_TEAM: ""
-    # EDIT ME: a reverse-DNS prefix you own, e.g. com.yourname
-    BUNDLE_ID_PREFIX: com.example
+    # EDIT ME (optional): a reverse-DNS prefix, e.g. com.yourname.
+    # Sideloading tools such as Impactor adjust it for your Apple ID automatically.
+    BUNDLE_ID_PREFIX: io.github.krivera98
     # EDIT ME (optional): the App Group shared by the app and the widget
     APP_GROUP_ID: group.$(BUNDLE_ID_PREFIX).rokuremote
     CODE_SIGN_STYLE: Automatic
@@ -24,6 +26,7 @@ targets:
   RokuRemote:
     type: application
     platform: iOS
+    scheme: {}
     sources:
       - App
       - Shared

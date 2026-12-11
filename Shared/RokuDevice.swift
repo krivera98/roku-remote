@@ -15,8 +15,38 @@ enum DeviceStore {
     private static let devicesKey = "devices"
     private static let activeKey = "activeDeviceID"
 
-    static var appGroupID: String {
-        (Bundle.main.object(forInfoDictionaryKey: "RokuAppGroupID") as? String) ?? ""
+    /// The App Group shared with the widget.
+    ///
+    /// Sideloading tools (Impactor, AltStore, SideStore) re-sign the app and rename the
+    /// group, e.g. `group.x.rokuremote` becomes `group.x.rokuremote.TEAMID`. So the
+    /// group that was really granted is read from the installed provisioning profile,
+    /// and the build-time value is only the fallback.
+    static let appGroupID: String = {
+        let configured = (Bundle.main.object(forInfoDictionaryKey: "RokuAppGroupID") as? String) ?? ""
+        let granted = provisionedAppGroups()
+        let candidates = granted.filter { $0.hasPrefix(configured) && !configured.isEmpty }
+            + granted
+            + [configured]
+        return candidates.first { group in
+            !group.isEmpty
+                && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
+        } ?? configured
+    }()
+
+    /// App Groups listed in this bundle's embedded.mobileprovision (empty in the simulator).
+    private static func provisionedAppGroups() -> [String] {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              // The profile is a signed blob with a plain XML plist inside it.
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil
+              ) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any],
+              let groups = entitlements["com.apple.security.application-groups"] as? [String]
+        else { return [] }
+        return groups
     }
 
     static var defaults: UserDefaults {
