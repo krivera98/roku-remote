@@ -28,6 +28,8 @@ struct RokuDeviceInfo: Sendable {
 /// Talks to a Roku over its External Control Protocol (HTTP on port 8060).
 struct RokuClient: Sendable {
     let host: String
+    /// Seconds to wait for the TV to answer a command.
+    var timeout: TimeInterval = 4
     static let port = 8060
 
     private static let session: URLSession = {
@@ -113,6 +115,7 @@ struct RokuClient: Sendable {
         var request = URLRequest(url: try url(path))
         request.httpMethod = "POST"
         request.httpBody = Data()
+        request.timeoutInterval = timeout
         let (_, response) = try await Self.session.data(for: request)
         try Self.check(response)
     }

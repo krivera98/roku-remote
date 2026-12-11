@@ -9,7 +9,7 @@ struct RokuButtonControl: ControlWidget {
 
     var body: some ControlWidgetConfiguration {
         AppIntentControlConfiguration(kind: Self.kind, intent: RokuControlConfiguration.self) { configuration in
-            ControlWidgetButton(action: PressRokuKeyIntent(key: configuration.key, tv: configuration.tv)) {
+            ControlWidgetButton(action: WidgetPressKeyIntent(key: configuration.key, deviceID: configuration.tv?.id, host: nil)) {
                 Label(configuration.key.title, systemImage: configuration.key.symbol)
             }
         }
@@ -26,7 +26,7 @@ struct RokuAppControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         AppIntentControlConfiguration(kind: Self.kind, intent: RokuAppControlConfiguration.self) { configuration in
             let channel = configuration.channel?.channel ?? ChannelStore.favorites[0]
-            ControlWidgetButton(action: LaunchRokuChannelIntent(channel: channel, tv: configuration.tv)) {
+            ControlWidgetButton(action: WidgetLaunchAppIntent(channel: channel, deviceID: configuration.tv?.id, host: nil)) {
                 Label(channel.name, systemImage: "play.tv")
             }
         }

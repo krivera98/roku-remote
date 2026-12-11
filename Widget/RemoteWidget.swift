@@ -11,7 +11,8 @@ struct AppSlot: Identifiable {
 
 struct RemoteEntry: TimelineEntry {
     let date: Date
-    let tv: RokuDeviceEntity?
+    /// Saved TV chosen in Edit Widget; nil means the app's active TV.
+    let deviceID: String?
     let host: String?
     /// Name shown on the widget; nil when no TV is set up yet.
     let title: String?
@@ -22,7 +23,7 @@ struct RemoteEntry: TimelineEntry {
 struct RemoteProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> RemoteEntry {
         RemoteEntry(
-            date: .now, tv: nil, host: nil, title: "Living Room TV",
+            date: .now, deviceID: nil, host: nil, title: "Living Room TV",
             apps: ChannelStore.popular.enumerated().map { AppSlot(id: $0.offset, channel: $0.element, icon: nil) }
         )
     }
@@ -31,16 +32,17 @@ struct RemoteProvider: AppIntentTimelineProvider {
         if context.isPreview && DeviceStore.devices().isEmpty {
             return placeholder(in: context)
         }
-        return await entry(for: configuration)
+        return entry(for: configuration)
     }
 
     func timeline(for configuration: RemoteWidgetConfiguration, in context: Context) async -> Timeline<RemoteEntry> {
         // A remote never changes on its own, so there is nothing to refresh.
-        let current = await entry(for: configuration)
-        return Timeline(entries: [current], policy: .never)
+        Timeline(entries: [entry(for: configuration)], policy: .never)
     }
 
-    private func entry(for configuration: RemoteWidgetConfiguration) async -> RemoteEntry {
+    /// Builds the widget from saved data only. It never waits on the network: iOS redraws
+    /// the widget after every tap and ignores taps until the redraw finishes.
+    private func entry(for configuration: RemoteWidgetConfiguration) -> RemoteEntry {
         let host = configuration.host?.trimmingCharacters(in: .whitespacesAndNewlines)
         let override = (host?.isEmpty ?? true) ? nil : host
         let title = configuration.tv?.name ?? override ?? DeviceStore.activeDevice?.name
@@ -48,15 +50,12 @@ struct RemoteProvider: AppIntentTimelineProvider {
         // Each app button: the one chosen in Edit Widget, else the one set in the app.
         let favorites = ChannelStore.favorites
         let picks = [configuration.app1, configuration.app2, configuration.app3, configuration.app4]
-        let iconHost = try? RokuTarget.host(tv: configuration.tv, override: override)
-        var apps: [AppSlot] = []
-        for index in 0..<4 {
+        let apps = (0..<4).map { index in
             let channel = picks[index]?.channel ?? favorites[index]
-            let icon = await ChannelStore.icon(id: channel.id, host: iconHost)
-            apps.append(AppSlot(id: index, channel: channel, icon: icon))
+            return AppSlot(id: index, channel: channel, icon: ChannelStore.cachedIcon(id: channel.id))
         }
 
-        return RemoteEntry(date: .now, tv: configuration.tv, host: override, title: title, apps: apps)
+        return RemoteEntry(date: .now, deviceID: configuration.tv?.id, host: override, title: title, apps: apps)
     }
 }
 
@@ -145,7 +144,7 @@ struct AppButton: View {
     let entry: RemoteEntry
 
     var body: some View {
-        Button(intent: LaunchRokuChannelIntent(channel: slot.channel, tv: entry.tv, host: entry.host)) {
+        Button(intent: WidgetLaunchAppIntent(channel: slot.channel, deviceID: entry.deviceID, host: entry.host)) {
             ZStack {
                 Color.white.opacity(0.14)
                 if let data = slot.icon, let image = UIImage(data: data) {
@@ -193,7 +192,7 @@ struct KeyButton: View {
     var tint: Color = .white.opacity(0.14)
 
     var body: some View {
-        Button(intent: PressRokuKeyIntent(key: key, tv: entry.tv, host: entry.host)) {
+        Button(intent: WidgetPressKeyIntent(key: key, deviceID: entry.deviceID, host: entry.host)) {
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(tint)

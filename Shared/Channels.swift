@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 /// An app (Roku calls them channels) or TV input, e.g. Netflix or tvinput.hdmi1.
 struct RokuChannel: Identifiable, Hashable, Codable, Sendable {
@@ -98,19 +100,41 @@ enum ChannelStore {
 
     private static func iconFile(id: String) -> URL? {
         let safe = id.replacingOccurrences(of: "/", with: "_")
-        return iconDirectory?.appendingPathComponent("\(safe).img")
+        return iconDirectory?.appendingPathComponent("\(safe).thumb.png")
     }
 
     static func cachedIcon(id: String) -> Data? {
         iconFile(id: id).flatMap { try? Data(contentsOf: $0) }
     }
 
-    /// Cached icon, or downloads it from the TV and caches it.
+    /// Cached icon, or downloads it from the TV and caches a small copy.
+    /// Only the app calls this; widgets read the cache and never wait on the network.
     static func icon(id: String, host: String?) async -> Data? {
         if let data = cachedIcon(id: id) { return data }
-        guard let host, let data = try? await RokuClient(host: host).icon(channelID: id), !data.isEmpty
+        guard let host,
+              let original = try? await RokuClient(host: host).icon(channelID: id),
+              let data = thumbnail(original)
         else { return nil }
         if let file = iconFile(id: id) { try? data.write(to: file) }
         return data
+    }
+
+    /// Shrinks an icon to at most `maxPixelSize` pixels on its longer side.
+    /// Widgets refuse to draw when their images are too big, so icons must stay small.
+    static func thumbnail(_ data: Data, maxPixelSize: Int = 180) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            output, UTType.png.identifier as CFString, 1, nil
+        ) else { return nil }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return output as Data
     }
 }

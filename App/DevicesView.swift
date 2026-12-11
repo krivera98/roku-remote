@@ -95,6 +95,15 @@ struct DevicesView: View {
                 }
 
                 Section("Troubleshooting") {
+                    if let failure = WidgetLog.last {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Last widget error, \(failure.date.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.footnote.weight(.semibold))
+                            Text(failure.message)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+                    }
                     Text("If buttons do nothing, on the TV open Settings > System > Advanced system settings > Control by mobile apps and set Network access to Default or Permissive.")
                         .font(.footnote)
                     Text("To turn the TV on from the remote, enable Settings > System > Power > Fast TV start.")

@@ -72,16 +72,132 @@ struct PressRokuKeyIntent: AppIntent {
 enum RokuTarget {
     /// Works out which IP address to send to: explicit IP, then chosen TV, then the app's active TV.
     static func host(tv: RokuDeviceEntity?, override: String?) throws -> String {
+        try host(deviceID: tv?.id, override: override, fallback: tv?.host)
+    }
+
+    static func host(deviceID: String?, override: String?, fallback: String? = nil) throws -> String {
         if let override = override?.trimmingCharacters(in: .whitespacesAndNewlines), !override.isEmpty {
             return override
         }
-        if let tv {
-            return DeviceStore.device(id: tv.id)?.host ?? tv.host
+        if let deviceID, let host = DeviceStore.device(id: deviceID)?.host ?? fallback {
+            return host
         }
         if let device = DeviceStore.activeDevice {
             return device.host
         }
         throw RokuError.noDevice
+    }
+}
+
+// MARK: - Widget and Control Center buttons
+//
+// These carry only plain values (no entities, no images), which is what WidgetKit
+// archives most reliably. They never throw: a failure is recorded for the app to show,
+// so the widget stays responsive.
+
+struct WidgetPressKeyIntent: AppIntent {
+    static var title: LocalizedStringResource = "Press Roku Button (Widget)"
+    static var openAppWhenRun: Bool = false
+    static var isDiscoverable: Bool = false
+
+    @Parameter(title: "Button")
+    var key: RokuKey
+
+    @Parameter(title: "TV ID")
+    var deviceID: String?
+
+    @Parameter(title: "IP Address")
+    var host: String?
+
+    init() {}
+
+    init(key: RokuKey, deviceID: String?, host: String?) {
+        self.key = key
+        self.deviceID = deviceID
+        self.host = host
+    }
+
+    func perform() async throws -> some IntentResult {
+        let key = key
+        await WidgetAction.run(deviceID: deviceID, host: host, label: key.title) { client in
+            try await client.keypress(key)
+        }
+        return .result()
+    }
+}
+
+struct WidgetLaunchAppIntent: AppIntent {
+    static var title: LocalizedStringResource = "Open Roku App (Widget)"
+    static var openAppWhenRun: Bool = false
+    static var isDiscoverable: Bool = false
+
+    @Parameter(title: "App ID")
+    var channelID: String
+
+    @Parameter(title: "App Name")
+    var channelName: String
+
+    @Parameter(title: "TV ID")
+    var deviceID: String?
+
+    @Parameter(title: "IP Address")
+    var host: String?
+
+    init() {}
+
+    init(channel: RokuChannel, deviceID: String?, host: String?) {
+        self.channelID = channel.id
+        self.channelName = channel.name
+        self.deviceID = deviceID
+        self.host = host
+    }
+
+    func perform() async throws -> some IntentResult {
+        let id = channelID
+        await WidgetAction.run(deviceID: deviceID, host: host, label: "Open \(channelName)") { client in
+            try await client.launch(channelID: id)
+        }
+        return .result()
+    }
+}
+
+enum WidgetAction {
+    static func run(
+        deviceID: String?, host: String?, label: String,
+        _ action: @Sendable (RokuClient) async throws -> Void
+    ) async {
+        do {
+            let address = try RokuTarget.host(deviceID: deviceID, override: host)
+            try await action(RokuClient(host: address, timeout: 3))
+            WidgetLog.record(nil)
+        } catch {
+            WidgetLog.record("\(label): \(error.localizedDescription)")
+        }
+    }
+}
+
+/// The last error a widget or Control Center button hit, shown in the app.
+enum WidgetLog {
+    private static let messageKey = "widgetLastError"
+    private static let dateKey = "widgetLastErrorDate"
+
+    static func record(_ message: String?) {
+        let defaults = DeviceStore.defaults
+        if let message {
+            defaults.set(message, forKey: messageKey)
+            defaults.set(Date(), forKey: dateKey)
+        } else {
+            defaults.removeObject(forKey: messageKey)
+            defaults.removeObject(forKey: dateKey)
+        }
+    }
+
+    static var last: (message: String, date: Date)? {
+        let defaults = DeviceStore.defaults
+        guard let message = defaults.string(forKey: messageKey),
+              let date = defaults.object(forKey: dateKey) as? Date
+        else { return nil }
+        return (message, date)
     }
 }
 
