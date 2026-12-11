@@ -55,6 +55,11 @@ enum ChannelStore {
         unique(cached() + popular + favorites).first { $0.id == id }
     }
 
+    /// True when app buttons were chosen in the app and can be read here.
+    static var hasSavedFavorites: Bool {
+        defaults.data(forKey: favoritesKey) != nil
+    }
+
     /// The four app buttons, always exactly four.
     static var favorites: [RokuChannel] {
         get {

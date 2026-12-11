@@ -49,6 +49,19 @@ enum DeviceStore {
         return groups
     }
 
+    /// True when this app or widget really has the shared App Group container.
+    static var isShared: Bool {
+        !appGroupID.isEmpty
+            && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) != nil
+    }
+
+    /// A short status line for troubleshooting.
+    static var sharingStatus: String {
+        let groups = provisionedAppGroups()
+        let granted = groups.isEmpty ? "none" : groups.joined(separator: ", ")
+        return "\(isShared ? "OK" : "NOT SHARED") · using \(appGroupID.isEmpty ? "(none)" : appGroupID) · granted: \(granted)"
+    }
+
     static var defaults: UserDefaults {
         UserDefaults(suiteName: appGroupID) ?? .standard
     }

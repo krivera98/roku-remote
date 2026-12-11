@@ -95,6 +95,18 @@ struct DevicesView: View {
                 }
 
                 Section("Troubleshooting") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Sharing with widgets")
+                            .font(.footnote.weight(.semibold))
+                        Text(DeviceStore.sharingStatus)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(DeviceStore.isShared ? Color.secondary : Color.red)
+                            .textSelection(.enabled)
+                        if !DeviceStore.isShared {
+                            Text("Widgets can't see your saved TVs. Type the TV's IP in Edit Widget once; new widgets will remember it.")
+                                .font(.caption)
+                        }
+                    }
                     if let failure = WidgetLog.last {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Last widget error, \(failure.date.formatted(date: .abbreviated, time: .shortened))")

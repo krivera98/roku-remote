@@ -20,6 +20,35 @@ struct RemoteEntry: TimelineEntry {
     let apps: [AppSlot]
 }
 
+/// Settings the widget remembers in its own storage, so new widgets start configured even
+/// when the App Group shared with the app doesn't work (some sideloading setups).
+enum WidgetMemory {
+    private static let hostKey = "lastHost"
+    private static let appsKey = "lastApps"
+    private static var defaults: UserDefaults { .standard }
+
+    static var host: String? {
+        get { defaults.string(forKey: hostKey) }
+        set { defaults.set(newValue, forKey: hostKey) }
+    }
+
+    /// Four slots; nil where nothing was chosen.
+    static var apps: [RokuChannel?] {
+        get {
+            guard let data = defaults.data(forKey: appsKey),
+                  let list = try? JSONDecoder().decode([RokuChannel?].self, from: data),
+                  list.count == 4
+            else { return [nil, nil, nil, nil] }
+            return list
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: appsKey)
+            }
+        }
+    }
+}
+
 struct RemoteProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> RemoteEntry {
         RemoteEntry(
@@ -43,19 +72,29 @@ struct RemoteProvider: AppIntentTimelineProvider {
     /// Builds the widget from saved data only. It never waits on the network: iOS redraws
     /// the widget after every tap and ignores taps until the redraw finishes.
     private func entry(for configuration: RemoteWidgetConfiguration) -> RemoteEntry {
-        let host = configuration.host?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let override = (host?.isEmpty ?? true) ? nil : host
-        let title = configuration.tv?.name ?? override ?? DeviceStore.activeDevice?.name
+        let typed = configuration.host?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typedHost = (typed?.isEmpty ?? true) ? nil : typed
+        let shared = DeviceStore.isShared && DeviceStore.activeDevice != nil
 
-        // Each app button: the one chosen in Edit Widget, else the one set in the app.
+        // TV: the one chosen in Edit Widget, else the app's TV, else the last IP any widget used.
+        if let typedHost { WidgetMemory.host = typedHost }
+        if let tv = configuration.tv { WidgetMemory.host = tv.host }
+        let host = typedHost ?? (configuration.tv == nil && !shared ? WidgetMemory.host : nil)
+        let title = configuration.tv?.name ?? host ?? DeviceStore.activeDevice?.name
+
+        // App buttons: chosen in Edit Widget, else set in the app, else the last ones a widget used.
+        let picks = [configuration.app1, configuration.app2, configuration.app3, configuration.app4].map { $0?.channel }
+        var remembered = WidgetMemory.apps
+        for index in 0..<4 where picks[index] != nil { remembered[index] = picks[index] }
+        if picks.contains(where: { $0 != nil }) { WidgetMemory.apps = remembered }
         let favorites = ChannelStore.favorites
-        let picks = [configuration.app1, configuration.app2, configuration.app3, configuration.app4]
         let apps = (0..<4).map { index in
-            let channel = picks[index]?.channel ?? favorites[index]
+            let fallback = ChannelStore.hasSavedFavorites ? favorites[index] : (remembered[index] ?? favorites[index])
+            let channel = picks[index] ?? fallback
             return AppSlot(id: index, channel: channel, icon: ChannelStore.cachedIcon(id: channel.id))
         }
 
-        return RemoteEntry(date: .now, deviceID: configuration.tv?.id, host: override, title: title, apps: apps)
+        return RemoteEntry(date: .now, deviceID: configuration.tv?.id, host: host, title: title, apps: apps)
     }
 }
 
@@ -287,9 +326,13 @@ struct NotConfiguredView: View {
         VStack(spacing: 8) {
             Image(systemName: "tv")
                 .font(.system(size: 22, weight: .light))
-            Text("Open Roku Remote to add your TV")
-                .font(.footnote)
+            Text("Open Roku Remote to add your TV, or press and hold here and choose Edit Widget to type its IP address.")
+                .font(.caption)
                 .multilineTextAlignment(.center)
+            Text("Sharing: \(DeviceStore.sharingStatus)")
+                .font(.system(size: 8))
+                .multilineTextAlignment(.center)
+                .opacity(0.7)
         }
         .foregroundStyle(Theme.label)
     }
