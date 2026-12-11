@@ -1,0 +1,132 @@
+import SwiftUI
+import UIKit
+
+/// Dark, minimal look: near-black background, charcoal panels, softly lit round buttons.
+enum Theme {
+    static let background = Color(red: 0.043, green: 0.043, blue: 0.047)
+    static let panel = Color(red: 0.110, green: 0.110, blue: 0.122)
+    static let knobTop = Color(red: 0.235, green: 0.235, blue: 0.255)
+    static let knobBottom = Color(red: 0.150, green: 0.150, blue: 0.165)
+    static let icon = Color(white: 0.92)
+    static let label = Color(white: 0.55)
+    static let hairline = Color.white.opacity(0.07)
+    static let pink = Color(red: 0.93, green: 0.22, blue: 0.48)
+    static let blue = Color(red: 0.32, green: 0.38, blue: 0.96)
+
+    static let widgetBackground = LinearGradient(
+        colors: [Color(white: 0.115), Color(white: 0.055)],
+        startPoint: .top, endPoint: .bottom
+    )
+}
+
+/// Face of a round button. `light` is the white style used for Power.
+struct KnobFace: View {
+    var light = false
+
+    var body: some View {
+        Circle()
+            .fill(LinearGradient(
+                colors: light ? [.white, Color(white: 0.80)] : [Theme.knobTop, Theme.knobBottom],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ))
+            .overlay(Circle().strokeBorder(Color.white.opacity(light ? 0 : 0.06), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+    }
+}
+
+/// The big round arrow-pad disc.
+struct DPadFace: View {
+    var body: some View {
+        Circle()
+            .fill(LinearGradient(
+                colors: [Color(white: 0.33), Color(white: 0.17)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ))
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .shadow(color: .black.opacity(0.5), radius: 8, y: 4)
+    }
+}
+
+/// The dark OK button sunk into the middle of the arrow pad.
+struct OKFace: View {
+    var fontSize: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.black.opacity(0.55))
+            Circle()
+                .fill(LinearGradient(
+                    colors: [Color(white: 0.22), Color(white: 0.10)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
+                .padding(fontSize * 0.28)
+            Text("OK")
+                .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+                .foregroundStyle(Theme.icon)
+        }
+    }
+}
+
+/// A small white dot that marks an arrow direction on the pad.
+struct ArrowDot: View {
+    var size: CGFloat = 6
+
+    var body: some View {
+        Circle()
+            .fill(Color.white.opacity(0.9))
+            .frame(width: size, height: size)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Ribbed ring around the play button.
+struct KnurlRing: View {
+    var ticks = 72
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                ForEach(0..<ticks, id: \.self) { index in
+                    VStack {
+                        Capsule()
+                            .fill(Color.white.opacity(0.16))
+                            .frame(width: 1.2, height: side * 0.08)
+                        Spacer()
+                    }
+                    .frame(width: side, height: side)
+                    .rotationEffect(.degrees(Double(index) / Double(ticks) * 360))
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
+/// An app's icon from the cache, or its name on a plain tile.
+struct ChannelIconView: View {
+    let channel: RokuChannel
+    let icon: Data?
+
+    var body: some View {
+        ZStack {
+            Theme.knobBottom
+            if let icon, let image = UIImage(data: icon) {
+                Color.clear.overlay {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            } else {
+                Text(channel.name)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.icon)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .multilineTextAlignment(.center)
+                    .padding(4)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
+    }
+}

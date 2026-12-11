@@ -8,7 +8,8 @@ struct ContentView: View {
         NavigationStack {
             Group {
                 if model.active != nil {
-                    RemoteView()
+                    RemoteView(showDevices: $showDevices)
+                        .toolbar(.hidden, for: .navigationBar)
                 } else {
                     ContentUnavailableView {
                         Label("No TV Yet", systemImage: "tv")
@@ -18,29 +19,7 @@ struct ContentView: View {
                         Button("Add a TV") { showDevices = true }
                             .buttonStyle(.borderedProminent)
                     }
-                }
-            }
-            .navigationTitle(model.active?.name ?? "Roku Remote")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        ForEach(model.devices) { device in
-                            Button {
-                                model.select(device)
-                            } label: {
-                                if device.id == model.active?.id {
-                                    Label(device.name, systemImage: "checkmark")
-                                } else {
-                                    Text(device.name)
-                                }
-                            }
-                        }
-                        Divider()
-                        Button("Manage TVs…", systemImage: "gearshape") { showDevices = true }
-                    } label: {
-                        Image(systemName: "tv")
-                    }
+                    .background(Theme.background.ignoresSafeArea())
                 }
             }
             .sheet(isPresented: $showDevices) {

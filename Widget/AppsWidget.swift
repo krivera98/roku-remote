@@ -23,33 +23,42 @@ struct AppsWidgetView: View {
         Group {
             if let title = entry.title, entry.apps.count == 4 {
                 if family == .systemSmall {
-                    VStack(spacing: 6) {
-                        HStack(spacing: 6) {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 8) {
                             AppButton(slot: entry.apps[0], entry: entry)
                             AppButton(slot: entry.apps[1], entry: entry)
                         }
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             AppButton(slot: entry.apps[2], entry: entry)
                             AppButton(slot: entry.apps[3], entry: entry)
                         }
                     }
                 } else {
-                    VStack(spacing: 8) {
-                        Label(title, systemImage: "tv")
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        AppRow(entry: entry)
-                            .frame(maxHeight: .infinity)
-                        KeyGrid(entry: entry, rows: [[.power, .home, .back, .playPause, .mute]])
-                            .frame(height: 30)
+                    VStack(spacing: 10) {
+                        HStack {
+                            Text(title)
+                                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                                .foregroundStyle(Theme.icon)
+                                .lineLimit(1)
+                            Spacer()
+                            KeyButton(key: .power, entry: entry, light: true)
+                                .frame(width: 28, height: 28)
+                        }
+                        AppRow(entry: entry, showNames: true)
+                        HStack(spacing: 8) {
+                            KeyButton(key: .home, entry: entry)
+                            KeyButton(key: .back, entry: entry)
+                            KeyButton(key: .playPause, entry: entry)
+                            KeyButton(key: .volumeDown, entry: entry)
+                            KeyButton(key: .volumeUp, entry: entry)
+                        }
+                        .frame(height: 28)
                     }
                 }
             } else {
                 NotConfiguredView()
             }
         }
-        .containerBackground(for: .widget) { WidgetBackground() }
+        .containerBackground(for: .widget) { Theme.widgetBackground }
     }
 }

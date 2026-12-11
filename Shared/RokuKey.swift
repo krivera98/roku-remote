@@ -65,21 +65,21 @@ enum RokuKey: String, AppEnum, CaseIterable, Sendable {
     var symbol: String {
         switch self {
         case .power: "power"
-        case .home: "house.fill"
+        case .home: "house"
         case .back: "arrow.uturn.backward"
         case .up: "chevron.up"
         case .down: "chevron.down"
         case .left: "chevron.left"
         case .right: "chevron.right"
         case .select: "circle.fill"
-        case .playPause: "playpause.fill"
-        case .rewind: "backward.fill"
-        case .fastForward: "forward.fill"
+        case .playPause: "playpause"
+        case .rewind: "backward"
+        case .fastForward: "forward"
         case .instantReplay: "arrow.counterclockwise"
         case .options: "asterisk"
-        case .volumeUp: "speaker.plus.fill"
-        case .volumeDown: "speaker.minus.fill"
-        case .mute: "speaker.slash.fill"
+        case .volumeUp: "speaker.plus"
+        case .volumeDown: "speaker.minus"
+        case .mute: "speaker.slash"
         }
     }
 }
