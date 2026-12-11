@@ -4,9 +4,6 @@ name: Roku Remote IPA
 
 on:
   push:
-    paths:
-      - "**"
-      - "!README.md"
   workflow_dispatch:
 
 permissions:

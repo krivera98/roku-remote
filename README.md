@@ -1,5 +1,7 @@
 # Roku Remote for iPhone (with Home Screen widget)
 
+[![Build IPA](https://github.com/krivera98/roku-remote/actions/workflows/build-ipa.yml/badge.svg)](https://github.com/krivera98/roku-remote/actions/workflows/build-ipa.yml) · [Download the latest IPA](https://github.com/krivera98/roku-remote/releases/tag/roku-remote-latest)
+
 An iPhone app that controls a Roku TV over your Wi-Fi. Its widget buttons
 press the TV's buttons **without opening the app**.
 
