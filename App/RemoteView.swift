@@ -121,7 +121,7 @@ struct RemoteView: View {
 
             Rectangle().fill(Theme.hairline).frame(width: 1)
 
-            VolumeRocker()
+            VolumeWheel()
         }
         .panel()
     }
@@ -310,44 +310,82 @@ struct PlayKnob: View {
     }
 }
 
-/// Volume up/down in one tall pill with a pink-to-blue line, plus Mute.
-struct VolumeRocker: View {
+/// Volume scroll wheel: roll it up or down; every notch sends one volume step.
+/// The rail beside it has + and − marks that can also be tapped. Mute sits underneath.
+struct VolumeWheel: View {
     @Environment(AppModel.self) private var model
+    var height: CGFloat = 196
+
+    /// Points of drag per volume step.
+    private let notch: CGFloat = 16
+    @State private var phase: CGFloat = 0
+    @State private var lastTranslation: CGFloat = 0
+    @State private var steps = 0
+    @State private var sent = 0
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("Volume")
-                .font(.caption)
-                .foregroundStyle(Theme.label)
-            VStack(spacing: 0) {
-                rockerButton(.volumeUp, symbol: "plus")
-                Capsule()
-                    .fill(LinearGradient(colors: [Theme.pink, Theme.blue], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 3, height: 34)
-                rockerButton(.volumeDown, symbol: "minus")
+            Text(steps == 0 ? "Volume" : (steps > 0 ? "+\(steps)" : "\(steps)"))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(steps == 0 ? Theme.label : Theme.icon)
+                .animation(nil, value: steps)
+
+            HStack(spacing: 10) {
+                VolumeWheelFace(vertical: true, phase: phase)
+                    .frame(width: 52, height: height)
+                    .contentShape(Rectangle())
+                    .gesture(dragToTurn)
+                    .accessibilityElement()
+                    .accessibilityLabel("Volume")
+                    .accessibilityHint("Swipe up or down to change the volume.")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: model.press(.volumeUp)
+                        case .decrement: model.press(.volumeDown)
+                        @unknown default: break
+                        }
+                    }
+
+                scale
+                    .frame(height: height)
             }
-            .background(
-                Capsule().fill(LinearGradient(
-                    colors: [Theme.knobTop, Theme.knobBottom],
-                    startPoint: .top, endPoint: .bottom
-                ))
-            )
+
             KnobButton(key: .mute, label: "Mute", size: 38)
         }
     }
 
-    private func rockerButton(_ key: RokuKey, symbol: String) -> some View {
-        Button {
-            model.press(key)
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(Theme.icon)
-                .frame(width: 48, height: 46)
-                .contentShape(Rectangle())
+    /// Thin rail with tappable + and − marks, like the side scale of a mixing desk.
+    private var scale: some View {
+        VStack(spacing: 6) {
+            Button { model.press(.volumeUp) } label: { VolumeMark(symbol: "plus", size: 22) }
+                .buttonStyle(PressScaleStyle())
+                .accessibilityLabel("Volume Up")
+            ZStack {
+                Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1)
+                Rectangle().fill(Theme.label).frame(width: 9, height: 1)
+            }
+            Button { model.press(.volumeDown) } label: { VolumeMark(symbol: "minus", size: 22) }
+                .buttonStyle(PressScaleStyle())
+                .accessibilityLabel("Volume Down")
         }
-        .buttonStyle(PressScaleStyle())
-        .accessibilityLabel(key.title)
+    }
+
+    private var dragToTurn: some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { value in
+                let dy = value.translation.height
+                phase += dy - lastTranslation
+                lastTranslation = dy
+                // Up is louder. Send one key press for each notch passed.
+                steps = Int((-dy / notch).rounded(.towardZero))
+                while sent < steps { model.press(.volumeUp); sent += 1 }
+                while sent > steps { model.press(.volumeDown); sent -= 1 }
+            }
+            .onEnded { _ in
+                lastTranslation = 0
+                steps = 0
+                sent = 0
+            }
     }
 }
 

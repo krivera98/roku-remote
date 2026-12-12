@@ -163,11 +163,14 @@ struct RemoteWidgetView: View {
                     KeyButton(key: .playPause, entry: entry)
                     KeyButton(key: .power, entry: entry, light: true)
                 }
-                HStack(spacing: 8) {
-                    KeyButton(key: .volumeDown, entry: entry)
-                    KeyButton(key: .mute, entry: entry)
-                    KeyButton(key: .volumeUp, entry: entry)
-                    KeyButton(key: .options, entry: entry)
+                // Volume wheel across the first three columns, Options in the fourth.
+                GeometryReader { geo in
+                    let column = (geo.size.width - 8 * 3) / 4
+                    HStack(spacing: 8) {
+                        VolumeWheelControl(entry: entry, vertical: false)
+                            .frame(width: column * 3 + 8 * 2)
+                        KeyButton(key: .options, entry: entry)
+                    }
                 }
                 AppRow(entry: entry)
             }
@@ -198,12 +201,8 @@ struct RemoteWidgetView: View {
                 }
                 .frame(width: 40)
                 DPad(entry: entry)
-                VStack(spacing: 8) {
-                    KeyButton(key: .volumeUp, entry: entry)
-                    KeyButton(key: .mute, entry: entry)
-                    KeyButton(key: .volumeDown, entry: entry)
-                }
-                .frame(width: 40)
+                VolumeWheelControl(entry: entry, vertical: true)
+                    .frame(width: 40)
             }
             HStack(spacing: 10) {
                 KeyButton(key: .rewind, entry: entry)
@@ -233,6 +232,48 @@ struct KeyButton: View {
                 .foregroundStyle(glass ? Color.white : (light ? Color.black.opacity(0.8) : Theme.icon))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(KnobFace(light: light, glass: glass))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(key.title)
+    }
+}
+
+/// The volume scroll wheel. Widgets can't be dragged, so it has three tap zones:
+/// the − end, the glowing line in the middle (Mute) and the + end.
+struct VolumeWheelControl: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    let entry: RemoteEntry
+    var vertical: Bool
+
+    var body: some View {
+        let glass = renderingMode != .fullColor
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        ZStack {
+            VolumeWheelFace(vertical: vertical, glass: glass, ribSpacing: 4)
+            layout {
+                // Vertical: + on top. Horizontal: − on the left.
+                zone(vertical ? .volumeUp : .volumeDown)
+                Button(intent: WidgetPressKeyIntent(key: .mute, deviceID: entry.deviceID, host: entry.host)) {
+                    Color.clear.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(width: vertical ? nil : 26, height: vertical ? 26 : nil)
+                .accessibilityLabel("Mute")
+                zone(vertical ? .volumeDown : .volumeUp)
+            }
+        }
+    }
+
+    private func zone(_ key: RokuKey) -> some View {
+        let up = key == .volumeUp
+        let alignment: Alignment = vertical ? (up ? .top : .bottom) : (up ? .trailing : .leading)
+        return Button(intent: WidgetPressKeyIntent(key: key, deviceID: entry.deviceID, host: entry.host)) {
+            Image(systemName: up ? "plus" : "minus")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Color.white.opacity(0.85))
+                .padding(vertical ? 9 : 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

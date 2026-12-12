@@ -184,3 +184,112 @@ struct ChannelIconView: View {
         )
     }
 }
+
+// MARK: - Volume wheel
+
+/// A ribbed scroll wheel sitting in a recessed slot, with a glowing line across its middle.
+/// `phase` slides the ribs, so the wheel appears to turn while it is dragged.
+struct VolumeWheelFace: View {
+    var vertical: Bool
+    var glass = false
+    var phase: CGFloat = 0
+    var ribSpacing: CGFloat = 5
+
+    var body: some View {
+        GeometryReader { geo in
+            let length = vertical ? geo.size.height : geo.size.width
+            let thickness = vertical ? geo.size.width : geo.size.height
+            let inset = max(3, thickness * 0.09)
+            ZStack {
+                slot
+                wheel(length: length - inset * 2)
+                    .padding(inset)
+                indicator(thickness: thickness - inset * 2)
+            }
+        }
+    }
+
+    /// The recessed bezel around the wheel.
+    @ViewBuilder
+    private var slot: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        if glass {
+            shape
+                .fill(Color.white.opacity(0.06))
+                .overlay(shape.strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
+        } else {
+            shape
+                .fill(LinearGradient(
+                    colors: [Color(white: 0.04), Color(white: 0.12)],
+                    startPoint: .top, endPoint: .bottom
+                ))
+                .overlay(shape.strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
+                .shadow(color: .black.opacity(0.5), radius: 4, y: 2)
+        }
+    }
+
+    /// The cylinder: lit in the middle, falling into shadow toward both ends, with ribs.
+    private func wheel(length: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let start: UnitPoint = vertical ? .top : .leading
+        let end: UnitPoint = vertical ? .bottom : .trailing
+        let shading: [Color] = glass
+            ? [.white.opacity(0.02), .white.opacity(0.20), .white.opacity(0.02)]
+            : [Color(white: 0.02), Color(white: 0.30), Color(white: 0.02)]
+        return ZStack {
+            shape.fill(LinearGradient(colors: shading, startPoint: start, endPoint: end))
+            ribs(length: length)
+                .mask(LinearGradient(colors: [.clear, .white, .clear], startPoint: start, endPoint: end))
+        }
+        .clipShape(shape)
+    }
+
+    private func ribs(length: CGFloat) -> some View {
+        let count = Int(length / ribSpacing) + 3
+        let shift = phase.truncatingRemainder(dividingBy: ribSpacing) - ribSpacing
+        let color = Color.white.opacity(glass ? 0.35 : 0.16)
+        return Group {
+            if vertical {
+                VStack(spacing: ribSpacing - 1) {
+                    ForEach(0..<count, id: \.self) { _ in Rectangle().fill(color).frame(height: 1) }
+                }
+                .offset(y: shift)
+            } else {
+                HStack(spacing: ribSpacing - 1) {
+                    ForEach(0..<count, id: \.self) { _ in Rectangle().fill(color).frame(width: 1) }
+                }
+                .offset(x: shift)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Glowing line across the middle of the wheel.
+    private func indicator(thickness: CGFloat) -> some View {
+        Capsule()
+            .fill(LinearGradient(
+                colors: glass ? [.white, .white] : [Theme.pink, Theme.blue],
+                startPoint: .leading, endPoint: .trailing
+            ))
+            .frame(width: vertical ? thickness * 0.62 : 2, height: vertical ? 2 : thickness * 0.62)
+            .shadow(color: glass ? .clear : Theme.pink.opacity(0.9), radius: 4)
+            .shadow(color: glass ? .clear : Theme.blue.opacity(0.6), radius: 8)
+    }
+}
+
+/// Small square marker for the + and − ends of the volume scale.
+struct VolumeMark: View {
+    var symbol: String
+    var glass = false
+    var size: CGFloat = 18
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.5, weight: .bold))
+            .foregroundStyle(glass ? Color.white : Theme.icon)
+            .frame(width: size, height: size)
+            .background(shape.fill(glass ? Color.white.opacity(0.14) : Theme.knobTop))
+            .overlay(shape.strokeBorder(Color.white.opacity(glass ? 0.3 : 0.08), lineWidth: 1))
+    }
+}
